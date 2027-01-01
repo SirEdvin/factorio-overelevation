@@ -48,6 +48,15 @@ Elevated splitters SHALL preserve the original two inputs and two outputs, balan
 ### Requirement: Single-branch splitter ramp
 A splitter ramp SHALL move exactly one branch up or down one adjacent level while its sibling stays level. Players SHALL be able to flip the inclined side, rotate the assembly and use the reverse geometry to merge one changing-height input with a level input. Splitter behavior SHALL apply once to the whole assembly.
 
+#### Scenario: Choose a branch material
+- **WHEN** several belts match a modded splitter's speed and the player requests an incline
+- **THEN** the planner requires a material choice before confirmation, remembers it only for that planning session and charges three of the chosen belts
+- **AND** an unambiguous match needs no material picker
+
+#### Scenario: Reverse the branch
+- **WHEN** the player changes the planner switch from Split to Merge
+- **THEN** the other height becomes the source of the inclined input and the common deck stays fixed, with rotation and flip still controlling heading and side
+
 #### Scenario: Split off a bus
 - **WHEN** a level 2 splitter directs filtered items to an inclined output toward level 3 or level 1
 - **THEN** only that output changes height, the other stays on level 2 and flipping exchanges the physical sides without changing the intended filter behavior

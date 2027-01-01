@@ -11,8 +11,9 @@ A startup setting SHALL provide three levels above ground by default. Each enabl
 
 #### Scenario: Locked upper port
 - **WHEN** a force has researched level 1 only and tries to build a splitter ramp from level 1 to 2 by hand or by blueprint
-- **THEN** the upper route cannot become operational until that force researches level 2, even if another force has done so
-- **AND** ordinary ground placement and unlocked level 1 routes remain available
+- **THEN** the entire splitter ramp is rejected without charging items, leaving ghosts or reserving space, even if another force has researched level 2
+- **AND** the player sees the missing research and can try again after unlocking it; research alone does not build the rejected ramp
+- **AND** ordinary ground placement, existing level 1 routes and unrelated unlocked pieces in the same blueprint remain available
 
 #### Scenario: Change the enabled count
 - **WHEN** a new game uses a supported count other than three

@@ -5,5 +5,5 @@
   "author": "siredvin",
   "factorio_version": "2.1",
   "dependencies": ["base"],
-  "description": "A project for routing belts and pipes on multiple levels above the factory floor. Development build; no elevated pieces yet."
+  "description": "Plan belts and pipes on multiple levels above the factory floor. Development build with experimental transport and robot construction."
 }
