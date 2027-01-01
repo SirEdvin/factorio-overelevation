@@ -1,0 +1,38 @@
+# Elevation research
+
+## Purpose
+
+Give each force access to higher routes through research without granting new transport tiers.
+
+## ADDED Requirements
+
+### Requirement: Configurable sequential elevations
+A startup setting SHALL provide three levels above ground by default. Each enabled level SHALL have its own sequential research for all eligible belts, pipes, splitters and transitions. Access SHALL be per force, separate from the source tier, and require the highest level touched by a piece.
+
+#### Scenario: Locked upper port
+- **WHEN** a force has researched level 1 only and tries to build a splitter ramp from level 1 to 2 by hand or by blueprint
+- **THEN** the upper route cannot become operational until that force researches level 2, even if another force has done so
+- **AND** ordinary ground placement and unlocked level 1 routes remain available
+
+#### Scenario: Change the enabled count
+- **WHEN** a new game uses a supported count other than three
+- **THEN** exactly that many levels have research in order, and neither placement nor research offers a disabled level
+
+#### Scenario: Height is not a belt upgrade
+- **WHEN** a force unlocks a new height
+- **THEN** it can use its existing eligible transport tiers there, including discovered ones, without gaining recipes or materials for a locked tier
+
+### Requirement: Base game science gates
+Without Space Age the first, second and third elevation technologies SHALL require chemical, production and utility science respectively, retaining earlier packs. The third SHALL require automation, logistic, chemical, production and utility science, not military or space science.
+
+#### Scenario: Build before launching a rocket
+- **WHEN** a base-game force progresses through chemical, then production, then utility science and completes each available elevation research
+- **THEN** each stage permits exactly one additional default elevation and all three are reachable without military science or a rocket launch
+
+### Requirement: Space Age science gates
+With Space Age the first, second and third elevation technologies SHALL be gated by chemical science, space science and electromagnetic science respectively, in addition to earlier elevation research.
+
+#### Scenario: Reach the upper deck through Fulgora science
+- **WHEN** a Space Age force completes the first research at chemical science and the second with space science
+- **THEN** the first two levels are usable without the base game's production and utility elevation gates
+- **AND** the third requires completing its own research with electromagnetic science; space science alone is insufficient
