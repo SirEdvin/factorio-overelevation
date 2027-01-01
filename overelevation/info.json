@@ -1,0 +1,9 @@
+{
+  "name": "overelevation",
+  "version": "0.1.0",
+  "title": "Overelevation",
+  "author": "siredvin",
+  "factorio_version": "2.1",
+  "dependencies": ["base"],
+  "description": "A project for routing belts and pipes on multiple levels above the factory floor. Development build; no elevated pieces yet."
+}

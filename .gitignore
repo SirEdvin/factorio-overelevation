@@ -1,0 +1,6 @@
+/.repowise/
+/.worktrees/
+/overelevation_*.zip
+__pycache__/
+*.pyc
+.env

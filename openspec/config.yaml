@@ -1,0 +1,24 @@
+schema: spec-driven
+
+context: |
+  Overelevation is a standalone Factorio 2.1 mod for the base game and Space Age.
+  Make it worth building belts and pipes more than one level above ground.
+  A taller sprite is not another usable route. Keep independent crossings separate.
+  Do not assume a height limit, support system, control scheme or simulation technique.
+  Prefer native simulation and familiar building gestures. Keep idle work negligible.
+  Write in concise English. Use SHALL for requirements and give each rule one home.
+
+rules:
+  proposal:
+    - Describe a factory bottleneck where building higher helps. Compare with a ground detour, an underground crossing and a single elevated level. Explain where the simpler route wins.
+    - Name the player decision and what stays out of scope. Separate confirmed engine behavior from assumptions that need a probe.
+  design:
+    - Trace one route up, across and down. Show occupied tiles and heights, allowed connections, clearance and how a player selects the intended piece at an overlap.
+    - Account for the whole route, including transitions. Compare space, construction cost and sustained flow at the same research stage.
+    - Identify who owns each item or fluid volume during transfers, stalls and removal. Explain what wakes a blocked route and what survives a reload.
+  specs:
+    - Specify observable behavior at same-height contacts and different-height crossings. Include a rejected build or edit that leaves other routes intact.
+    - Cover relevant belt lanes, flow direction, fluid isolation, backpressure and recovery. Include blueprint placement, rotation, removal and save/load where affected.
+  tasks:
+    - Separate implementation, functional tests and visual approval. Test the packaged mod in base and Space Age. Do not mark deferred checks as passed.
+    - Show a working stacked crossing. Interrupt one route, restore it and check that its neighbors keep working without lost, duplicated or mixed contents.
