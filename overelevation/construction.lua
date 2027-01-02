@@ -28,7 +28,7 @@ local function assembly(c, t)
   local result = {}
   local function add(item, ahead, side, quality, role)
     local pos = {x = t.x + ahead*dx - side*dy, y = t.y + ahead*dy + side*dx}
-    result[#result+1] = route.part(item, a, b, pos, t.direction, quality, role)
+    result[#result+1] = route.part(item, a, b, pos, t.direction, quality, role, t.heated)
   end
   if source.kind == 'splitter' then
     add('oe-support',0,0)
@@ -55,7 +55,7 @@ local function assembly(c, t)
 end
 
 local function plan(player, t)
-  local reason = refusal(player.force, t.level, t.target)
+  local reason = refusal(player.force, t.level, t.target, t.heated)
   if reason then return nil, reason end
   local c = prototypes.mod_data['oe-catalogue'].data
   local source = c.sources[t.source]
@@ -95,7 +95,7 @@ local function plan(player, t)
     route.due(bill,p,match)
   end
   for _, p in ipairs(parts) do
-    local slope = p.item ~= 'oe-support' and (source.kind ~= 'splitter' or p.item ~= source.item)
+    local slope = c.parts[p.name].structure ~= 'oe-support' and (source.kind ~= 'splitter' or p.item ~= source.item)
     for _, row in ipairs(route.local_parts(player.surface, p.position, c)) do
       if not existing[row.entity.unit_number] and (route.occupies(c, row.part, t.level)
           or slope and route.occupies(c, row.part, t.target)) then

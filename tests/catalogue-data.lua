@@ -14,11 +14,19 @@ for _, kind in ipairs{'transport-belt', 'splitter', 'pipe'} do
     p.surface_conditions = {{property = 'pressure', min = 900, max = 1100}}
   end
   if kind == 'pipe' then
+    local cross=p.pictures.cross
+    cross.tint={.4,.8,.5,1}
+    p.pictures.cross={{layers={cross}}}
     p.fluid_box.volume = 375
     p.fluid_box.filter = 'water'
     for _, port in ipairs(p.fluid_box.pipe_connections) do port.connection_category = {'fixture', 'water'} end
   else
     p.speed, p.animation_speed_coefficient = 0.0625, 24
+    -- Test data-driven row selection, not a hardcoded vanilla atlas.
+    local set = p.belt_animation_set
+    set.east_index, set.west_index = 2, 1
+    set.animation_set.tint = {.35,.8,.6,1}
+    set.animation_set = {layers={set.animation_set}}
   end
   data:extend{p, item}
 end

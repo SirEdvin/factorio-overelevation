@@ -1,6 +1,7 @@
 -- Only complete paid groups get simulation entities. Ownership runs from
 -- world parts to native lines or fluid boxes, never to a Lua copy of cargo.
 local views = require('__overelevation__.views')
+local thermal = require('__overelevation__.thermal')
 local function deck(world, level, pos)
   if level == 0 then return world end
   storage.decks = storage.decks or {}
@@ -10,6 +11,7 @@ local function deck(world, level, pos)
   if not s or not s.valid then
     s = game.create_surface('oe-deck-' .. world.index .. '-' .. level)
     s.generate_with_lab_tiles = true
+    thermal.associate(world,s,level)
     for _, force in pairs(game.forces) do force.set_surface_hidden(s,true) end
     decks[level] = s
   end
@@ -37,15 +39,24 @@ local function compatible(a, b, d)
   return false
 end
 
+-- Frozen pipes have local storage, not a fluid segment. Never ask a
+-- frozen box for a segment ID or mistake an absent segment for an empty one.
+local function fluid(e)
+  if e.has_fluid_segment(1) then return e.get_fluid_segment_fluid(1) end
+  return e.get_fluid(1)
+end
+
+local function content(e)
+  return fluid(e) or (e.has_fluid_segment(1) and e.get_fluid_segment_filter(1) or e.get_fluid_filter(1))
+end
+
 local function join(a, b, d)
   local i, j = 1+d/4, 1+(d+8)%16/4
   local prev = a.get_fluid_box_linked_connection(i)
   if prev then return prev == b end
   if b.get_fluid_box_linked_connection(j) then return false end
-  local l,r = a.get_fluid_segment_fluid(1), b.get_fluid_segment_fluid(1)
-  local lf,rf = a.get_fluid_segment_filter(1), b.get_fluid_segment_filter(1)
-  local left = l and l.name or lf and lf.name
-  local right = r and r.name or rf and rf.name
+  local l,r = content(a),content(b)
+  local left,right = l and l.name,r and r.name
   if left and right and left ~= right then return false end
   a.add_fluid_box_linked_connection(i,b,j)
   return a.get_fluid_box_linked_connection(i) == b
@@ -57,6 +68,7 @@ local function install(group, part, source, a, b, closed)
     local name = source.carriers[math.max(a,b)]
     if a == 0 then name = source.outlets[1+(part.direction+8)%16/4]
     elseif b == 0 then name = source.outlets[1+part.direction/4] end
+    if a>0 and b>0 and thermal.cold(s) then s=deck(s,math.max(a,b),pos) end
     return create(group,part,s,name,'pipe')
   end
   if closed then return create(group,part,deck(s,a,pos),source.stop,'input') end
@@ -119,8 +131,9 @@ local function terminal(tip,closed)
 end
 
 local function discard(group)
+  thermal.discard(group)
   views.discard(group)
   for _, e in ipairs(group.native) do if e.valid then e.destroy() end end
 end
 
-return {install=install, compatible=compatible, join=join, discard=discard, terminal=terminal}
+return {deck=deck,fluid=fluid,content=content,install=install, compatible=compatible, join=join, discard=discard, terminal=terminal}

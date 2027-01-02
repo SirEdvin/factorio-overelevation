@@ -1,7 +1,8 @@
 -- Every component in an assembly encodes BOTH ports in its prototype. The
 -- native blueprint may reorder or omit individual ghosts and may lose tags.
-local function name(item, a, b, anchor, direct, role)
-  return (role and 'oe-' .. role .. '-' or direct and 'oe-link-' or anchor and 'oe-node-' or 'oe-part-')
+local function name(item, a, b, anchor, direct, role, heated)
+  local prefix = heated and 'oe-insulated-' or 'oe-'
+  return prefix .. (role and role .. '-' or direct and 'link-' or anchor and 'node-' or 'part-')
     .. a .. '-' .. b .. '-' .. item
 end
 
@@ -9,14 +10,16 @@ local function define(catalogue)
   local hardware = require('hardware')
   hardware.define()
   local parts = {}
-  local function part(item, a, b, source, anchor, direct, role)
+  local function variant(item, a, b, source, anchor, direct, role, heated)
+    local structure = not source and item or nil
+    if heated and structure then item = 'oe-heated-'..item:sub(4) end
     local high = math.max(a,b)
-    local id = name(item,a,b,anchor,direct,role)
+    local id = name(item,a,b,anchor,direct,role,heated and source ~= nil)
     local layer = source and 'oe-deck-' or 'oe-support-'
     local layers = {[layer .. high] = true}
     -- Identical foot masks can stack without a separate, refundable base.
     -- The deck above and the planner still enforce one member per level.
-    local foot = item == 'oe-support'
+    local foot = structure == 'oe-support'
     if foot then
       layers = {object = true, transport_belt = true, water_tile = true, ['oe-foot'] = true}
     elseif a ~= b and source and source.kind ~= 'splitter' then
@@ -33,7 +36,7 @@ local function define(catalogue)
     local prototype = {type = 'simple-entity-with-owner', name = id,
       flags = {'placeable-player', 'player-creation', 'not-upgradable'},
       localised_name = {'oe.part', label, tostring(a), tostring(b)},
-      icon = icon, hidden_in_factoriopedia = true, max_health = ground and ground.max_health or 200,
+      icon = heated and structure and data.raw.item[item].icon or icon, hidden_in_factoriopedia = true, max_health = ground and ground.max_health or 200,
       surface_conditions = ground and table.deepcopy(ground.surface_conditions),
       resistances = ground and table.deepcopy(ground.resistances),
       collision_box = {{.1-width/2,-.4},{width/2-.1,.4}},
@@ -44,8 +47,12 @@ local function define(catalogue)
                        {width/2-(anchor and .22 or .02),y+.15}},
       selection_priority = source and 52 or 51,
       render_layer = foot and 'object-under' or a~=b and 'higher-object-under' or hardware.layers[a],
-      picture = hardware.picture(item,a,b,source,anchor),
+      picture = hardware.picture(structure or item,a,b,source,anchor,heated),
       minable = {mining_time = .1, result = item}, placeable_by = {item = item, count = 1}}
+    -- Keep mounting shoes behind animated treads, including the end tile
+    -- where ground cargo still draws on the native item layer.
+    if a~=b and math.min(a,b)==0 then prototype.render_layer='transport-belt-endings'
+    elseif source and (source.face or source.pictures) then prototype.render_layer='higher-object-under' end
     if width == 2 then
       -- A zero-slot terminal has a native wire target, but no inventory
       -- through which a surface inserter could interact with deck cargo.
@@ -55,7 +62,11 @@ local function define(catalogue)
       prototype.circuit_wire_max_distance = ground.circuit_wire_max_distance
     end
     data:extend{prototype}
-    parts[id] = {item = item, a = a, b = b, source = source and source.name, anchor = anchor, direct = direct, role = role}
+    parts[id] = {item = item, structure = structure, heated = heated, a = a, b = b, source = source and source.name, anchor = anchor, direct = direct, role = role}
+  end
+  local function part(item,a,b,source,anchor,direct,role)
+    variant(item,a,b,source,anchor,direct,role)
+    if mods['space-age'] then variant(item,a,b,source,anchor,direct,role,true) end
   end
   data:extend{{type = 'collision-layer', name = 'oe-foot'}}
   for i = 1, catalogue.levels do

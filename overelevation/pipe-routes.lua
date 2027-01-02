@@ -1,6 +1,7 @@
 -- The planner and repair path use the same material boundary. Work in
 -- world coordinates so reversing the ray cannot reverse a midpoint tie.
 local route = require('__overelevation__.route')
+local thermal = require('__overelevation__.thermal')
 local part_name = require('__overelevation__.parts').name
 local carriers = require('__overelevation__.carriers')
 local function offset(pos,d,n)
@@ -10,7 +11,7 @@ end
 
 local function content(tip)
   local e = tip.native
-  local f = e and (e.get_fluid_segment_fluid(1) or e.get_fluid_segment_filter(1))
+  local f = e and carriers.content(e)
   return f and f.name or tip.source.filter
 end
 
@@ -22,13 +23,16 @@ local function span(a,b,d,n)
     local near = i*2<n or i*2==n and (d==4 or d==8)
     local tip = near and a or b
     if not carriers.compatible(prev,tip.source,d) then return end
-    list[i] = route.part(tip.source.item,a.level,a.level,offset(a.position,d,i),d,tip.quality)
+    list[i] = route.part(tip.source.item,a.level,a.level,offset(a.position,d,i),d,tip.quality,nil,a.heated and b.heated)
     prev = tip.source
   end
   if carriers.compatible(prev,b.source,d) then return list end
 end
 
 local function port(surface,source,level,pos,quality,face)
+  if thermal.cold(surface) then
+    surface=game.surfaces['oe-deck-'..surface.index..'-'..level] or surface
+  end
   local native = surface.find_entity({name=source.carriers[level],quality=quality},pos)
   return {source=source,level=level,position=pos,quality=quality,face=face,native=native}
 end
@@ -46,13 +50,13 @@ local function endpoint(player,c,level,pos,d,row,foot)
     if face~=(d+8)%16 then return end
     local found = false
     for _,r in ipairs(route.local_parts(player.surface,offset(pos,d,1),c)) do
-      if r.part.item=='oe-ramp' and r.part.a==p.a and r.part.b==p.b and r.entity.direction==e.direction
+      if r.part.structure=='oe-ramp' and r.part.a==p.a and r.part.b==p.b and r.entity.direction==e.direction
           and r.entity.force==player.force and not r.entity.to_be_deconstructed() then found=true end
     end
     if not found then return end
   end
   local tip = port(player.surface,source,level,pos,e.quality.name)
-  tip.entity = e
+  tip.entity,tip.heated = e,p.heated
   return tip
 end
 
@@ -70,7 +74,7 @@ local function ray(player,c,a,d,reserved,editing,stamp)
       if route.occupies(c,r.part,a.level) then
         local e = r.entity
         if e.force~=player.force or e.to_be_deconstructed() then return end
-        if r.part.item=='oe-support' then foot=e
+        if r.part.structure=='oe-support' then foot=e
         elseif not r.part.source or row then return
         else row=r end
       end
@@ -98,17 +102,31 @@ end
 local function extend(player,c,t,bill,cells,axis)
   local source = c.sources[t.source]
   local reserved,tips = {},{}
-  local function add(level,pos,face)
-    if level>0 then tips[#tips+1]=port(player.surface,source,level,pos,t.quality,face) end
+  local function add(level,cell,face)
+    if level==0 then return end
+    local tip=port(player.surface,source,level,cell.position,t.quality,face)
+    tip.preview=cell.deck or cell
+    tip.heated=c.parts[tip.preview.name].heated
+    tips[#tips+1]=tip
   end
   if t.level==t.target then
-    for _,cell in ipairs(cells) do
+    for i,cell in ipairs(cells) do
       reserved[key(t.level,cell.position)]=true
-      if cell.anchor and not cell.ramp then add(t.level,cell.position) end
+      if cell.anchor and not cell.ramp then
+        local spec=cell.deck or cell
+        spec.arms={}
+        if axis then
+          spec.arms[axis],spec.arms[axis+8]=true,true
+        else
+          if i>1 then spec.arms[(cells[i-1].direction+8)%16]=true end
+          if i<#cells then spec.arms[cell.direction]=true end
+        end
+        add(t.level,cell)
+      end
     end
   else
-    add(t.level,cells[2].position,(t.direction+8)%16)
-    add(t.target,cells[4].position,t.direction)
+    add(t.level,cells[2],(t.direction+8)%16)
+    add(t.target,cells[4],t.direction)
   end
   local fluid = source.filter
   for _,tip in ipairs(tips) do
@@ -123,6 +141,8 @@ local function extend(player,c,t,bill,cells,axis)
         if list then
           local other = content(b)
           if not other or not fluid or other==fluid then
+            tip.preview.arms=tip.preview.arms or {}
+            tip.preview.arms[d]=true
             fluid = fluid or other
             bill.contacts = bill.contacts or {}
             bill.contacts[#bill.contacts+1] = b.entity
@@ -194,17 +214,21 @@ local function split(player,c,t)
   local axis = tile.direction%8
   local oldtip=port(player.surface,c.sources[c.parts[tile.name].source],level,pos,tile.quality.name)
   if not oldtip.native then return end
-  if oldtip.native.get_fluid_segment_fluid(1) then return {},{'oe.loaded'} end
-  local foot=route.part('oe-support',level,level,pos,axis)
+  if carriers.fluid(oldtip.native) then return {},{'oe.loaded'} end
+  local foot=route.part('oe-support',level,level,pos,axis,nil,nil,t.heated)
   if not route.can_place(player,foot) then return end
   local source=c.sources[t.source]
   local node=route.part(source.item,level,level,pos,axis,t.quality)
-  node.name=part_name(source.item,level,level,true)
+  node.name=part_name(source.item,level,level,true,nil,nil,t.heated)
   local a=port(player.surface,source,level,pos,t.quality)
-  local bill,old,wanted,cells={foot,contacts={}},{tile},{node},{{position=pos,anchor=true}}
+  a.heated=t.heated
+  local bill,old,wanted,cells={foot,contacts={}},{tile},{node},{{position=pos,anchor=true,deck=node}}
   for _,d in ipairs{axis,axis+8} do
     local list,b,rows=ray(player,c,a,d,{},true)
-    if not list or not b.native or b.native.get_fluid_segment_id(1)~=oldtip.native.get_fluid_segment_id(1) then return end
+    if not list or not b.native then return end
+    if oldtip.native.has_fluid_segment(1) and b.native.has_fluid_segment(1) then
+      if b.native.get_fluid_segment_id(1)~=oldtip.native.get_fluid_segment_id(1) then return end
+    else return {},{'oe.frozen'} end
     bill.contacts[#bill.contacts+1]=b.entity
     for i,spec in ipairs(list) do
       old[#old+1]=rows[i].entity
@@ -227,7 +251,7 @@ local function stamp(e,c,members)
     if level>0 and (p.anchor or e.direction%8==d%8) then
       local foot
       for _,row in ipairs(route.local_parts(e.surface,e.position,c)) do
-        if row.part.item=='oe-support' and row.part.a==level and row.part.b==level and row.entity.force==e.force
+        if row.part.structure=='oe-support' and row.part.a==level and row.part.b==level and row.entity.force==e.force
             and not row.entity.to_be_deconstructed() then foot=row.entity end
       end
       local a=endpoint(ctx,c,level,e.position,(d+8)%16,{entity=e,part=p},foot)

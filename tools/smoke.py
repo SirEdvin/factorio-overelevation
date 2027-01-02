@@ -42,7 +42,7 @@ def warm(engine, command, case, output, checkpoint):
 
 
 def prepare(engine, archive, mode, fixture, fail=False, preset='default'):
-    client = fixture in ('occupancy', 'controls', 'placement', 'planning', 'editor', 'branch-ui', 'stamp', 'showcase')
+    client = fixture in ('occupancy', 'controls', 'placement', 'planning', 'editor', 'branch-ui', 'stamp', 'showcase', 'aquilo-view')
     case = archive.parent / mode
     if preset != 'default':
         case /= preset
@@ -60,7 +60,7 @@ def prepare(engine, archive, mode, fixture, fail=False, preset='default'):
         f"return {{mode='{mode}', version='{INFO['version']}', id='{identity}', "
         f"fail={json.dumps(fail)}, client={json.dumps(client)}, preset='{preset}'}}\n")
     shutil.copy2(ROOT / 'tests/control.lua', probe)
-    scenario = 'crossing' if fixture == 'showcase' else fixture
+    scenario = {'showcase': 'crossing', 'aquilo-view': 'aquilo'}.get(fixture, fixture)
     shutil.copy2(ROOT / 'tests' / f'{scenario}.lua', probe / 'fixture.lua')
     for stage in ('settings-final-fixes', 'data', 'data-updates', 'data-final-fixes'):
         provider = {'branch-ui': 'branches', 'stamp': 'waterworks'}.get(fixture, fixture)
@@ -92,7 +92,7 @@ def prepare(engine, archive, mode, fixture, fail=False, preset='default'):
     return case, command, identity, listing, client
 
 
-def smoke(engine, archive, mode, fixture, fail=False, preset='default'):
+def smoke(engine, archive, mode, fixture, fail=False, preset='default', previous=None):
     case, command, identity, listing, client = prepare(engine, archive, mode, fixture, fail, preset)
     mods = case / 'mods'
     staged = mods / archive.name
@@ -113,14 +113,30 @@ def smoke(engine, archive, mode, fixture, fail=False, preset='default'):
         else:
             phases['warm'] = None
         phases['reload'] = ['--test-save', checkpoint, '--test-arg', identity, '--test-ticks', '36000']
+    if previous:
+        legacy = mods / previous.name
+        old_digest = hashlib.sha256(previous.read_bytes()).hexdigest()
+        print('Upgrade input:', previous, old_digest, flush=True)
+        staged.unlink()
+        shutil.copy2(previous, legacy)
+        companion = mods / 'overelevation-smoke_0.0.1/case.lua'
+        current_case = companion.read_text()
+        companion.write_text(current_case.replace(f"version='{INFO['version']}'", "version='0.1.2'"))
     for phase, flags in phases.items():
+        if previous and phase == 'reload':
+            legacy.unlink()
+            shutil.copy2(archive, staged)
+            companion.write_text(current_case)
         if install and phase == 'create':
             vanilla = [dict(row, enabled=False) if row['name'] in ('overelevation', 'overelevation-smoke')
                        else row for row in listing]
             (mods / 'mod-list.json').write_text(json.dumps({'mods': vanilla}))
         elif install and phase == 'warm':
             (mods / 'mod-list.json').write_text(json.dumps({'mods': listing}))
-        if hashlib.sha256(staged.read_bytes()).hexdigest() != digest:
+        if previous and phase != 'reload':
+            if hashlib.sha256(legacy.read_bytes()).hexdigest() != old_digest:
+                raise RuntimeError('Upgrade input changed')
+        elif hashlib.sha256(staged.read_bytes()).hexdigest() != digest:
             raise RuntimeError(f'Player ZIP changed: {staged}')
         log = case / f'{phase}.log'
         with log.open('wb') as output:
@@ -169,13 +185,21 @@ def main():
     parser.add_argument('--engine', type=Path, help='Factorio installation containing bin/ and data/',
                         default=Path.home() / '.local/share/factorio-engines' / VERSION / 'headless')
     fixtures = ['startup', 'occupancy', 'belts', 'splitters', 'pipes', 'robots', 'controls',
-                'heating', 'freezing', 'catalogue', 'research', 'placement', 'blueprint', 'routing', 'fulfillment',
+                'heating', 'freezing', 'platforms', 'aquilo', 'aquilo-view', 'heated-build', 'cold-upgrade',
+                'catalogue', 'research', 'placement', 'blueprint', 'routing', 'fulfillment',
                 'removal', 'directed', 'caps', 'editor', 'junctions', 'branches', 'branch-ui',
                 'waterworks', 'pressure', 'stamp', 'locality', 'configuration', 'crossing', 'showcase']
     parser.add_argument('--fixture', choices=fixtures, default='startup')
     parser.add_argument('--mode', choices=['base', 'space-age'], help='Run one edition only')
     parser.add_argument('--fail', action='store_true', help='Deliberately fail the cold assertion')
+    parser.add_argument('--previous', type=Path, help='0.1.2 player ZIP for cold-upgrade only')
     args = parser.parse_args()
+    if args.fixture == 'cold-upgrade':
+        if not args.previous or args.previous.name != 'overelevation_0.1.2.zip' or args.mode == 'base':
+            parser.error('cold-upgrade requires --previous /path/to/overelevation_0.1.2.zip and Space Age')
+        args.mode = 'space-age'
+    elif args.previous:
+        parser.error('--previous is only for cold-upgrade')
     engine = args.engine.resolve()
     banner = subprocess.check_output([engine / 'bin/x64/factorio', '--version'], text=True)
     if not banner.startswith(f'Version: {VERSION} '):
@@ -196,7 +220,7 @@ def main():
         presets += ['short', 'low', 'off', 'removed']
     for mode in ([args.mode] if args.mode else ['base', 'space-age']):
         for preset in presets:
-            smoke(engine, diagnostic if preset == 'meter' else archive, mode, args.fixture, args.fail, preset)
+            smoke(engine, diagnostic if preset == 'meter' else archive, mode, args.fixture, args.fail, preset, args.previous)
 
 
 if __name__ == '__main__':

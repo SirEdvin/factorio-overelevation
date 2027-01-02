@@ -71,7 +71,7 @@ local function setup(p)
     p.set_controller{type=defines.controllers.god};assert(p.teleport({10,.5},s))
     p.zoom=1;p.game_view_settings.show_entity_info=false
     local tiles={}
-    for x=-13,32 do for y=-12,11 do
+    for x=-13,32 do for y=-12,17 do
       tiles[#tiles+1]={name=(math.abs(y)<=1 or math.abs(x-9)<=1) and 'concrete' or 'stone-path',position={x,y}}
     end end
     s.set_tiles(tiles)
@@ -185,11 +185,24 @@ local function exhibits(p)
   local s=storage.s
   p.force.technologies['oe-elevation-3'].research_recursive()
   local tiles={}
-  for x=-8,27 do for y=-40,-12 do
+  for x=-8,46 do for y=-67,-12 do
     tiles[#tiles+1]={name='concrete',position={x,y}}
   end end
   s.set_tiles(tiles)
   local c=prototypes.mod_data['oe-catalogue'].data
+  -- The same pipe network at ground and level one. Each elevated tile
+  -- is a support, so every arm is an independently removable connection.
+  for _,point in ipairs{{0,0},{1,0},{2,0},{2,1},{2,2},{3,2},{4,2},{4,1},{4,3},
+      {5,2},{6,2},{6,1},{6,3},{7,3},{8,3},{8,2},{8,1},{9,1},{10,1},{10,2},{11,2}} do
+    local x,y=point[1]+30,point[2]-24
+    put('pipe',x,y-6)
+    put('oe-part-1-1-oe-support',x,y)
+    put('oe-node-1-1-pipe',x,y)
+  end
+  ramp(30,-18,4,0,1,'pipe')
+  ramp(33,-18,4,1,2,'pipe')
+  ramp(36,-18,4,2,1,'pipe')
+  ramp(39,-18,4,1,0,'pipe')
   for i,d in ipairs{0,4,8,12} do
     local x=7*i-8
     local dy=d==0 and 1 or d==8 and -1 or 0
@@ -203,6 +216,35 @@ local function exhibits(p)
     local dx=d==4 and -1 or d==12 and 1 or 0
     ramp(x+dx,-29+dy,d,0,1,'pipe')
     ramp(x+dx+3,-29+dy,d,1,0,belt)
+  end
+  -- Follow each source through a splitter, incline and two opposite turns.
+  -- Use the same positions and camera in both editions, leaving turbo empty
+  -- where its source isn't installed.
+  for i,prefix in ipairs{'','fast-','express-','turbo-'} do
+    local name=prefix..belt
+    if c.sources[name] then
+      local y=-42-i*5
+      local t={x=2.5,y=y+.5,source=prefix..'splitter',side=1,
+        level=1,target=2,direction=4,quality='normal'}
+      for _,part in ipairs(assert(build.assembly(c,t))) do
+        put(part.name,part.position.x-.5,part.position.y-.5,4)
+      end
+      local function anchor(x,dy,d)
+        put('oe-part-2-2-oe-support',x,y+dy,d)
+        put('oe-node-2-2-'..name,x,y+dy,d)
+      end
+      for x=6,8 do put('oe-part-2-2-'..name,x,y+1,4) end
+      anchor(9,1,0)
+      put('oe-part-2-2-'..name,9,y,0)
+      anchor(9,-1,4)
+      for x=10,12 do put('oe-part-2-2-'..name,x,y-1,4) end
+      ramp(13,y-1,4,2,1,name)
+      -- A native control one camera-width east. Compare the same two bends
+      -- at the same tick, compensating for the projected deck height.
+      for x=6,8 do put(name,x+20,y+1,4) end
+      put(name,29,y+1,0);put(name,29,y,0)
+      for x=9,12 do put(name,x+20,y-1,4) end
+    end
   end
   for level=1,3 do
     local prefix=level..'-'..level..'-'
@@ -222,13 +264,38 @@ return function(p)
   storage.frame=(storage.frame or 0)+1
   local t=storage.frame
   if t<=5200 then test(t,p) end
-  if t==2 then capture(p,'idle') end
+  -- Run the same sparse load down a second crossing and a vanilla belt.
+  -- A full lane can hide a change of item size or an offset at the mouth.
+  if t==1 then
+    storage.samples={row('two',13),row('ground',10)}
+  end
+  if t<=640 and (t-1)%64==0 then
+    for _,r in ipairs(storage.samples) do
+      for i,name in ipairs(tags) do assert(r.feed.get_transport_line(i).insert_at_back(name)) end
+    end
+  end
+  if t>=608 and t<=656 then
+    capture(p,'items-'..t,{10,12},{768,192})
+  end
+  if t==1000 then capture(p,'ground-loaded',{10,16.5},{768,128}) end
+  -- The feed already holds two circuits at tick 2. Wait until both lanes
+  -- have drained, before the removal check takes the crossing apart.
+  if t==4798 then
+    local r=storage.rows[1]
+    assert(r.sent==r.got and r.got>0)
+    capture(p,'idle')
+  end
   if t>=320 and t<560 and t%2==0 then
     capture(p,('flow/%03d'):format((t-320)/2),nil,{768,320})
   end
   if t==1000 or t==1012 or t==2650 or t==2690 or t==3600 or t==4896 then capture(p,'crossing-'..t) end
-  if t==5200 then exhibits(p) end
+  if t==5000 then exhibits(p) end
+  if t==5207 then capture(p,'pipes',{36,-23.5},{512,544}) end
   if t==5208 then capture(p,'facings',{10,-28.5},{1024,640}) end
+  if t==5209 or t==5210 then
+    capture(p,'tiers-'..t,{9,-55},{576,704})
+    capture(p,'ground-'..t,{29,-55+34/32},{576,704})
+  end
   if t>5210 and p.selected==storage.lower then
     capture(p,'lower',{7.5,-16},{576,224})
     log('OE_LOWER '..p.selected.name)

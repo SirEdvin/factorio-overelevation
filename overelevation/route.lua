@@ -18,7 +18,7 @@ end
 
 local function occupies(c, part, level)
   if part.a == level then return true end
-  return part.b == level and part.item ~= 'oe-support' and
+  return part.b == level and part.structure ~= 'oe-support' and
     (not part.source or c.sources[part.source].kind ~= 'splitter')
 end
 
@@ -31,8 +31,10 @@ local function can_place(player, p)
   return player.surface.can_place_entity(spec)
 end
 
-local function part(item, a, b, pos, direction, quality, role)
-  return {name = name(item,a,b,nil,nil,role), item = item, position = pos, direction = direction,
+local function part(item, a, b, pos, direction, quality, role, heated)
+  local structure = item == 'oe-support' or item == 'oe-ramp'
+  if structure and heated then item = 'oe-heated-'..item:sub(4) end
+  return {name = name(item,a,b,nil,nil,role,heated and not structure), item = item, position = pos, direction = direction,
     quality = quality or 'normal'}
 end
 
@@ -85,10 +87,9 @@ local function ramp_port(player, c, points, i, row, source, level)
   local v = vectors[e.direction]
   local sign = exit and -1 or 1
   local centre = {x = e.position.x + sign*v[1], y = e.position.y + sign*v[2]}
-  local id = name('oe-ramp',old.a,old.b)
   for _, other in ipairs(local_parts(player.surface, centre, c)) do
     local ramp = other.entity
-    if (other.name == id or other.part.role == 'branch' and other.part.a == old.a and other.part.b == old.b)
+    if other.part.structure == 'oe-ramp' and other.part.a == old.a and other.part.b == old.b
         and ramp.direction == e.direction and ramp.force == player.force
         and not ramp.to_be_deconstructed() then return ramp end
   end
@@ -100,8 +101,8 @@ local function flat(player, c, t)
   local blocked = false
   for i, cell in ipairs(points) do
     local pos = cell.position
-    local foot = part('oe-support', level, level, pos, cell.direction)
-    local deck = part(source.item, level, level, pos, cell.direction, t.quality)
+    local foot = part('oe-support', level, level, pos, cell.direction, nil, nil, t.heated)
+    local deck = part(source.item, level, level, pos, cell.direction, t.quality, nil, t.heated)
     cell.foot, cell.deck = foot, deck
     for _, row in ipairs(local_parts(player.surface, pos, c)) do
       local e, old = row.entity, row.part
@@ -110,8 +111,12 @@ local function flat(player, c, t)
         if usable and old.source and c.sources[old.source].kind == 'splitter' and source.kind == 'transport-belt'
             and #points > 1 and (i == 1 or i == #points) and e.direction == cell.direction then
           cell.carrier, cell.support, cell.splitter = e,e,true
-        elseif usable and old.item == 'oe-support' and old.a ~= old.b then
+        elseif usable and old.structure == 'oe-support' and old.a ~= old.b then
           cell.splitter_foot = e
+        elseif usable and old.structure == 'oe-support' and #points>1 and (i==1 or i==#points)
+            and e.type~='entity-ghost' then
+          cell.support, cell.anchor = e, true
+          foot.name, foot.item = row.name, old.item
         elseif usable and row.name == foot.name then
           cell.support, cell.anchor = e, true
         elseif usable and old.a == old.b and old.source == source.name and e.quality.name == deck.quality then
@@ -132,6 +137,18 @@ local function flat(player, c, t)
     -- matching direction, but not cross or silently reverse a paid span.
     local id = cell.carrier and (cell.carrier.type == 'entity-ghost' and cell.carrier.ghost_name or cell.carrier.name)
     if cell.splitter_foot and not cell.splitter then cell.blocked = true end
+    if cell.anchor and not cell.splitter and not cell.ramp then
+      -- Allow a mixed join only at a complete paid anchor. A half-built
+      -- node must be repaired with the variant encoded by the surviving part.
+      local mounted = cell.support and c.parts[foot.name] or nil
+      local carrier = id and c.parts[id] or nil
+      local wanted = t.heated or false
+      local a = mounted and (mounted.heated or false)
+      local b = carrier and (carrier.heated or false)
+      if mounted and carrier then
+        if a~=b then cell.blocked = true end
+      elseif mounted and a~=wanted or carrier and b~=wanted then cell.blocked = true end
+    end
     if cell.splitter then
       cell.available = true
     elseif cell.carrier and not cell.support and cell.anchor and not c.parts[id].anchor then
@@ -173,7 +190,7 @@ local function flat(player, c, t)
           result.joins = result.joins or {}
           result.joins[#result.joins+1] = e
         end
-      else cell.deck.name = name(source.item,level,level,true,direct) end
+      else cell.deck.name = name(source.item,level,level,true,direct,nil,t.heated) end
       if not cell.splitter then due(result, cell.foot, cell.support) end
     end
     if not cell.splitter then due(result, cell.deck, cell.carrier) end

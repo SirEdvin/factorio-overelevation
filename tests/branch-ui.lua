@@ -1,6 +1,22 @@
 -- Exercise actual GUI events, including retention after changing modes and
 -- clearing the choice on leaving the planner. Keep both materials in reach.
 local red=defines.wire_connector_id.circuit_red
+local function artwork(p,d,preview)
+  local sources=prototypes.mod_data['oe-catalogue'].data.sources
+  local belt=sources['fixture-transport-belt'].face['run'..d]
+  local body=sources['fixture-splitter'].face['body'..d]
+  local belts,bodies=0,0
+  for _,o in pairs(rendering.get_all_objects('overelevation')) do
+    if o.type=='animation' then
+      if preview then assert(o.players and #o.players==1 and o.players[1]==p)
+      else assert(not o.players) end
+      if o.animation==belt then belts=belts+1 end
+      if o.animation==body then bodies=bodies+1 end
+    end
+  end
+  assert(belts==3 and bodies==1,'Wrong branch visuals: '..belts..'/'..bodies)
+end
+
 local function prepare(p)
   local s=p.surface
   local function put(name,x,y)
@@ -61,10 +77,12 @@ return function(p)
       storage.rejected=true;log('OE_REJECTED')
     elseif storage.turns==2 and not storage.rotated then
       assert(storage.rejected and not storage.world.valid)
+      artwork(p,8,false)
       storage.rotated=check(p,-4,.5,8,'right');capture(p,'rotated');log('OE_ROTATED')
     elseif storage.turns==2 and p.selected==storage.rotated and not storage.again then
       storage.again=true;log('OE_HOVER_AGAIN')
     elseif storage.turns==3 then
+      artwork(p,8,false)
       assert(storage.again);check(p,-3,.5,8,'left');capture(p,'flipped');log('OE_FLIPPED');return true
     end
     return
@@ -92,6 +110,7 @@ return function(p)
       assert(p.surface.count_entities_filtered{name='oe-part-2-1-bundle-transport-belt'}==3)
       assert(p.surface.count_entities_filtered{type='entity-ghost'}==0)
       assert(p.get_item_count('fast-transport-belt')==3 and p.get_item_count('bundle-transport-belt')==0)
+      artwork(p,4,false)
       storage.paid=true;log('OE_PAID')
     end
     if storage.paid and p.cursor_stack.valid_for_read and p.cursor_stack.name=='bundle-splitter' and not storage.reset then
@@ -115,6 +134,7 @@ return function(p)
     if not storage.chosen then storage.chosen=true;log('OE_CHOSEN') end
     if mode.switch_state=='right' and not storage.merge then
       assert(tonumber(frame.status.caption[2])==2 and tonumber(frame.status.caption[3])==1)
+      artwork(p,4,true)
       storage.merge=true;capture(p,'preview');log('OE_MERGE')
     end
   end

@@ -1,4 +1,5 @@
 local carriers = require('carriers')
+local views = require('views')
 local activate = require('activation')
 local close_editor = require('splitter-editor').close
 local name = require('parts').name
@@ -30,7 +31,7 @@ local function loaded(groups)
     for _, native in ipairs(group.native) do
       if native.valid then
         if native.type == 'pipe' then
-          if native.get_fluid_segment_fluid(1) then return true end
+          if carriers.fluid(native) then return true end
         else
           for i=1,native.get_max_transport_line_index() do
             if native.get_transport_line(i).get_item_count() > 0 then return true end
@@ -51,6 +52,7 @@ local function detach(groups)
     end
     for _, endpoint in ipairs(group.ends or {}) do
       endpoint.tip.edges[endpoint.face] = nil
+      views.bend(endpoint.tip)
     end
     for _, part in ipairs(group.parts) do
       if part.valid then storage.active[part.unit_number] = nil end
@@ -112,7 +114,7 @@ end
 -- Remember the two actual directed edges before a mark detaches them.
 -- A line of coincident paid tiles is not evidence that these were joined.
 local function continuation(foot,groups,c)
-  if #groups ~= 3 or c.parts[foot.name].item ~= 'oe-support' then return end
+  if #groups ~= 3 or c.parts[foot.name].structure ~= 'oe-support' then return end
   local node = groups[3]
   if node.body then return end
   local tile = node.parts[2]
@@ -167,7 +169,7 @@ local function reconnect(parts,c,buffer)
   if storage.active[tile.unit_number] then return end
   if parts.axis then return reconnect_pipe(parts,c,buffer) end
   local p = c.parts[tile.name]
-  local id = name(p.item,p.a,p.b)
+  local id = name(p.item,p.a,p.b,nil,nil,nil,p.heated)
   local flat = tile.surface.create_entity{name=id,position=tile.position,direction=tile.direction,
     force=tile.force,quality=tile.quality}
   if not flat then return end
@@ -250,6 +252,9 @@ local function reconfigure()
   detach(edges);detach(nodes)
   -- Invalid entities no longer expose their old unit numbers.
   for id,group in pairs(active) do if broken[group] then active[id]=nil end end
+  for group in pairs(seen) do
+    if not broken[group] then views.refresh(group) end
+  end
   for id,parts in pairs(storage.repairs or {}) do
     for _,part in ipairs(parts) do if not part.valid then storage.repairs[id]=nil;break end end
   end

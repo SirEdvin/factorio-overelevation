@@ -1,8 +1,9 @@
 -- The same projected pivot is used by prototype pictures, planner and cargo.
 local M = {rise=34/64, layers={'higher-object-above','elevated-rail-metal','elevated-object'},
+  covers={'train-stop-top','elevated-lower-object','wires-above'},
   cargo={'above-inserters','elevated-rail-above-metal','elevated-higher-object'}}
 local function key(role,d)
-  if role=='hub' or role=='shoe' or role:sub(1,5)=='tower' then d=4 end
+  if role=='hub' or role=='shoe' or role:find('tower',1,true) then d=4 end
   return role..'-'..d
 end
 
@@ -19,7 +20,17 @@ function M.slope(kind,a,b)
   return kind..(a<b and '-up' or '-down')
 end
 
-function M.picture(item,a,b,source,anchor)
+-- Project each third of an incline about its centre. Both transport types
+-- use the same end points: rotate east/west, foreshorten north/south.
+function M.incline(pos,v,a,b,i)
+  local rise=(b-a)*M.rise/3
+  local slope=-rise*v[1]
+  return {target={pos.x+i*v[1],pos.y+i*v[2]-a*M.rise-(1.5+i)*rise},
+    orientation=(math.atan(slope)/(2*math.pi))%1,
+    x_scale=math.sqrt(1+slope*slope),y_scale=1-rise*v[2]}
+end
+
+function M.picture(item,a,b,source,anchor,heated)
   local role,height
   if item=='oe-support' then role,height='tower-'..a,a==3 and .5/M.rise or 0
   elseif item=='oe-ramp' then role,height=M.slope('frame',a,b),(a+b)/2
@@ -30,7 +41,10 @@ function M.picture(item,a,b,source,anchor)
   local picture={}
   for i,dir in ipairs{'north','east','south','west'} do
     local d=(i-1)*4
-    local body=sprite(role,d,height)
+    -- The complete assembly draws the provider's moving tread above this
+    -- mounting shoe. Never paint a straight belt underneath a bend.
+    local body=sprite(source and (source.face or source.pictures) and 'shoe' or role,d,height)
+    if heated and not source then body=sprite('heated-'..role,d,height) end
     local shadow=sprite(role,d,0)
     -- Project onto the factory floor, not onto the next deck. The wider
     -- silhouette under each incline covers the three individual shoes.
@@ -51,7 +65,8 @@ function M.picture(item,a,b,source,anchor)
 end
 
 function M.define()
-  for _,role in ipairs{'belt','pipe','splitter','socket','belt-up','belt-down','pipe-up','pipe-down',
+  for _,role in ipairs{'hot-tower-1','hot-tower-2','hot-tower-3','hot-frame-up','hot-frame-down',
+      'heated-tower-1','heated-tower-2','heated-tower-3','heated-frame-up','heated-frame-down','belt','pipe','splitter','socket','belt-up','belt-down','pipe-up','pipe-down',
       'frame-up','frame-down','hub','tower-1','tower-2','tower-3'} do
     for d=0,12,4 do
       if key(role,d)==role..'-'..d then

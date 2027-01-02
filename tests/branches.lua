@@ -131,6 +131,29 @@ local function run(r,t)
   end
 end
 
+-- Turbo belts carry a single chevron across two consecutive tiles. Check
+-- the real render objects, not just the provider's alternate flag.
+local function turbo(s)
+  local c=prototypes.mod_data['oe-catalogue'].data
+  if not c.sources['turbo-splitter'] then return end
+  local t={source='turbo-splitter',level=1,target=2,direction=4,side=1,
+    x=.5,y=.5,quality='normal'}
+  for _,p in ipairs(assert(build.assembly(c,t))) do
+    assert(s.create_entity{name=p.name,position=p.position,direction=4,force='player',raise_built=true})
+  end
+  local belt=c.sources['turbo-transport-belt'].face.run4
+  local lanes=c.sources['turbo-splitter'].face.run4
+  local counts={[belt]={[0]=0,[32]=0},[lanes]={[0]=0,[32]=0}}
+  for _,obj in pairs(rendering.get_all_objects('overelevation')) do
+    if obj.surface==s and obj.type=='animation' then
+      local seen=counts[obj.animation]
+      if seen then seen[obj.animation_offset]=seen[obj.animation_offset]+1 end
+    end
+  end
+  assert(counts[belt][0]==2 and counts[belt][32]==1,'Ramp phase')
+  assert(counts[lanes][0]==1 and counts[lanes][32]==1,'Splitter phase')
+end
+
 return function(t,warm)
   if t==1 then
     local s=game.create_surface('oe-bus')
@@ -148,6 +171,7 @@ return function(t,warm)
     assert(p.surface.name=='oe-bus',p.surface.name)
     quote(p,false)
     quote(p,true)
+    turbo(p.surface)
   end
   for _,r in ipairs(storage.rows) do run(r,t) end
   return t==900 or t==2200

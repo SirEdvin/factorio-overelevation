@@ -28,13 +28,21 @@ local function status(p)
 end
 
 local function views()
-  local counts = {0,0}
+  local counts, previews, paid = {0,0}, {0,0}, 0
   for _, obj in pairs(rendering.get_all_objects('overelevation')) do
-    assert((obj.type == 'rectangle' or obj.type == 'sprite') and obj.players and #obj.players == 1)
-    local i = obj.players[1].index
-    if obj.type=='rectangle' then counts[i] = counts[i]+1 end
+    if obj.type=='animation' and obj.render_layer~='air-object' then
+      assert(not obj.players and obj.surface==storage.lab)
+      paid=paid+1
+    else
+      assert(obj.players and #obj.players==1)
+      local i = obj.players[1].index
+      if obj.type=='rectangle' then counts[i]=counts[i]+1
+      elseif obj.type=='animation' then previews[i]=previews[i]+1
+      else assert(obj.type=='sprite') end
+    end
   end
-  return counts[1], counts[2]
+  assert(paid==(storage.clicks>0 and 1 or 0))
+  return counts[1], counts[2], previews[1], previews[2]
 end
 
 script.on_event(defines.events.on_player_selected_area, function(event)
@@ -58,7 +66,7 @@ return function(first)
     log('OE_READY ' .. first.name .. ' ' .. second.name)
   end
   local a, b = status(first), status(second)
-  local n, m = views()
+  local n, m, left, right = views()
   local state = a .. '/' .. b .. ' tiles=' .. n .. ',' .. m .. ' clicks=' .. storage.clicks
   if state ~= storage.last then log('OE_VIEW ' .. state); storage.last = state end
   local count = storage.lab.count_entities_filtered{type='simple-entity-with-owner'}
@@ -69,7 +77,10 @@ return function(first)
     assert(count == 0)
     if a == '2>2' and b == '1>1' and n == 1 and m == 1 then storage.independent = true end
     if a == 'oe.ground' and b == '1>1' then storage.ground = true end
-    if a == '0>1' and b == '1>1' and n == 4 and m == 1 then storage.ramp = true end
+    if a == '0>1' and b == '1>1' and n == 4 and m == 1 then
+      assert(left==3 and right==1)
+      storage.ramp = true
+    end
   elseif storage.clicks == 1 then
     assert(storage.independent and storage.ground and storage.ramp)
     assert(a == '1>1' and b == '-' and n == 1 and m == 0)
@@ -84,7 +95,7 @@ return function(first)
     stock(second,1)
     if a == 'oe.blocked' and n == 5 then storage.blocked = true end
     if a == '-' and b == '-' and n == 0 and m == 0 then
-      assert(storage.blocked)
+      assert(storage.blocked and left==0 and right==0)
       for _, p in ipairs{first,second} do
         assert(p.cursor_stack.valid_for_read and p.cursor_stack.name == belt)
         assert(p.game_view_settings.update_entity_selection)

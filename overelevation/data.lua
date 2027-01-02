@@ -33,6 +33,8 @@ for level = 1, settings.startup['oe-levels'].value do
     unit = {count = 100 * 2^(level-1), time = 30, ingredients = table.deepcopy(packs)}}}
 end
 
+if mods['space-age'] then require('heated-platforms') end
+
 local tool = table.deepcopy(data.raw['selection-tool']['selection-tool'])
 tool.name = 'oe-planner'
 tool.flags = {'only-in-cursor', 'not-stackable', 'spawnable'}

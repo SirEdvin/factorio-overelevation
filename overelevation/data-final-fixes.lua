@@ -70,6 +70,11 @@ local function generate(entry)
       -- the private simulation pair can fast-replace each other.
       local stop = table.deepcopy(mouth)
       stop.name, stop.allow_side_loading = 'oe-stop-' .. entry.name, true
+      -- A stop is a whole tile. Only a paired mouth shares its cost.
+      if source.heating_energy then
+        local amount,unit = tostring(source.heating_energy):match('^%s*([%d%.eE%+%-]+)%s*(.-)%s*$')
+        mouth.heating_energy = (tonumber(amount)/2) .. unit
+      end
       carrier.fast_replaceable_group = 'oe-terminal-' .. entry.name
       stop.fast_replaceable_group = carrier.fast_replaceable_group
       entry.stop = add(stop)
@@ -84,6 +89,8 @@ local function generate(entry)
     end
   end
   data:extend(variants)
+  if entry.kind == 'pipe' then require('pipe-art')(entry)
+  else require('belt-art')(entry) end
   for _, p in ipairs(variants) do catalogue.entities[p.name] = entry.name end
   catalogue.items[entry.item] = entry.name
   catalogue.sources[entry.name] = entry

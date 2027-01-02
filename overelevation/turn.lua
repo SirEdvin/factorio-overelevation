@@ -43,10 +43,10 @@ local function turn(player,key)
   if permissions and not permissions.allows_action(flip and action.flip_entity or action.rotate_entity) then return end
   local c = prototypes.mod_data['oe-catalogue'].data
   local p = c.parts[body.name]
-  local reason = refusal(body.force,p.a,p.b)
+  local reason = refusal(body.force,p.a,p.b,p.heated)
   if reason then return player.print(reason) end
   local foot = group.parts[1]
-  local t = {x=foot.position.x,y=foot.position.y,source=p.source,branch=c.parts[group.parts[4].name].source,
+  local t = {x=foot.position.x,y=foot.position.y,source=p.source,heated=p.heated,branch=c.parts[group.parts[4].name].source,
     direction=body.direction,side=group.side,level=p.a,target=p.b,merge=p.role=='merge',quality=body.quality.name}
   transform(t,key)
   local plan = build.assembly(c,t)

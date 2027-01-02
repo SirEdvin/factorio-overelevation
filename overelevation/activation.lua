@@ -1,6 +1,7 @@
 -- Each node (a supported tile or complete incline) and each span interior
 -- owns its own native entities. An edit need only walk to the next anchors.
 local route = require('route')
+local thermal = require('thermal')
 local part_name = require('parts').name
 local carriers = require('carriers')
 local pipes = require('pipe-routes')
@@ -16,7 +17,7 @@ local function paid(ctx,pos,item)
   for _, row in ipairs(route.local_parts(ctx.surface,pos,ctx.c)) do
     local e,p = row.entity,row.part
     if e.type ~= 'entity-ghost' and e.force == ctx.force and not e.to_be_deconstructed()
-        and (item and p.item == item or not item and p.source) then
+        and (item and p.structure == item or not item and p.source) then
       if route.occupies(ctx.c,p,ctx.level) then return e,p end
     end
   end
@@ -24,11 +25,13 @@ end
 
 local function publish(group)
   for _, e in ipairs(group.parts) do storage.active[e.unit_number] = group end
+  views.transport(group)
+  thermal.install(group)
 end
 
 local function port(group,e,level,face,native,source)
   if level == 0 then return end
-  group.ports[e.unit_number] = {level=level, face=face, entity=e, native=native, source=source, edges={}, owner=group,
+  group.ports[e.unit_number] = {level=level, heated=prototypes.mod_data['oe-catalogue'].data.parts[e.name].heated, face=face, entity=e, native=native, source=source, edges={}, owner=group,
     position=e.position, quality=e.quality.name}
 end
 
@@ -37,6 +40,7 @@ end
 local function materialize(tip,closed)
   if tip.native then return tip.native end
   tip.native = carriers.install(tip.owner,tip.entity,tip.source,tip.level,tip.level,closed)
+  if tip.native then thermal.install(tip.owner) end
   return tip.native
 end
 
@@ -78,7 +82,7 @@ local function connect(ctx,start,d)
         local expected = pipes.span(start,target,d,n)
         if not expected then return end
         for i,tile in ipairs(group.parts) do
-          if tile.name~=expected[i].name or tile.quality.name~=expected[i].quality then return end
+          if ctx.c.parts[tile.name].item~=expected[i].item or tile.quality.name~=expected[i].quality then return end
         end
       end
       if belt then
@@ -107,7 +111,6 @@ local function connect(ctx,start,d)
       end
       group.ends = {{tip=start,face=d},{tip=target,face=back}}
       start.edges[d], target.edges[back] = group,group
-      if not belt then views.sockets(group) end
       publish(group)
       return
     end
@@ -144,7 +147,7 @@ local function incline(ctx,group,ramp,p,mode)
   local source
   for k=-1,1 do
     local e,t = paid(ctx,offset(ramp.position,d,k))
-    if not e or e.direction ~= d or t.a ~= p.a or t.b ~= p.b or storage.active[e.unit_number] then return end
+    if not e or e.direction ~= d or t.heated ~= p.heated or t.a ~= p.a or t.b ~= p.b or storage.active[e.unit_number] then return end
     if source and source.name ~= t.source then return end
     source = ctx.c.sources[t.source]
     if source.kind == 'splitter' then return end
@@ -164,7 +167,6 @@ local function incline(ctx,group,ramp,p,mode)
     if k == 3 and mode ~= 'merge' then port(group,e,p.b,d,native,source) end
     prev = native
   end
-  views.incline(group,ramp,p,source.kind)
   return true
 end
 
@@ -176,7 +178,7 @@ local function splitter(ctx,body,p)
   local foot,branch
   for i,pos in ipairs(sides) do
     local e,t = paid(ctx,pos,'oe-support')
-    if e and t.a == p.a and t.b == p.b and not storage.active[e.unit_number] then
+    if e and t.heated == p.heated and t.a == p.a and t.b == p.b and not storage.active[e.unit_number] then
       if foot then return end
       foot,branch = e,3-i
     end
@@ -188,7 +190,7 @@ local function splitter(ctx,body,p)
   local ramp,rp
   if p.a ~= p.b then
     ramp,rp = paid(ctx,offset(sides[branch],d,merge and -2 or 2),'oe-ramp')
-    if not ramp or rp.role ~= 'branch' or ramp.direction ~= d or rp.a ~= (merge and p.b or p.a)
+    if not ramp or rp.heated ~= p.heated or rp.role ~= 'branch' or ramp.direction ~= d or rp.a ~= (merge and p.b or p.a)
         or rp.b ~= (merge and p.a or p.b) then return end
     group.side = branch == 1 and -1 or 1
   end
@@ -238,14 +240,14 @@ local function activate(e,p,c)
   -- A sibling's build event can publish the entire group before this
   -- member's event. Never let native rotation move just its payment proxy.
   e.rotatable = false
-  if storage.active[e.unit_number] or e.to_be_deconstructed() or refusal(e.force,p.a,p.b) then return end
+  if storage.active[e.unit_number] or e.to_be_deconstructed() or refusal(e.force,p.a,p.b,p.heated) then return end
   local ctx = {surface=e.surface, force=e.force, c=c, level=p.a}
   if p.source and c.sources[p.source].kind == 'splitter' then return splitter(ctx,e,p) end
-  if p.item == 'oe-support' then
+  if p.structure == 'oe-support' then
     local body,t = paid(ctx,e.position)
     if body and c.sources[t.source].kind == 'splitter' then return splitter(ctx,body,t) end
   end
-  if p.item == 'oe-ramp' then slope(ctx,e,p); return end
+  if p.structure == 'oe-ramp' then slope(ctx,e,p); return end
   if p.a ~= p.b then
     if not p.source or c.sources[p.source].kind == 'splitter' then return end
     for k=-1,1 do
@@ -264,10 +266,10 @@ local function activate(e,p,c)
     end
     return
   end
-  local foot = paid(ctx,e.position,'oe-support')
+  local foot,fp = paid(ctx,e.position,'oe-support')
   if not foot then return end
   local tile,t = paid(ctx,foot.position)
-  if not tile or not t.anchor or storage.active[tile.unit_number] then return end
+  if not tile or t.heated ~= fp.heated or not t.anchor or storage.active[tile.unit_number] then return end
   local source = c.sources[t.source]
   local group = {parts={foot,tile}, native={}, ports={}}
   local native
@@ -287,13 +289,13 @@ script.on_event('oe-join',function(event)
   local c = prototypes.mod_data['oe-catalogue'].data
   local ghost = e.type == 'entity-ghost'
   local p = c.parts[ghost and e.ghost_name or e.name]
-  if not p or not p.source or p.direct or p.b == 0 or refusal(e.force,p.a,p.b)
+  if not p or not p.source or p.direct or p.b == 0 or refusal(e.force,p.a,p.b,p.heated)
       or c.sources[p.source].kind ~= 'transport-belt' or p.a == p.b and not p.anchor then return end
   local id = e.unit_number
   local group = storage.active and storage.active[id]
   local tip = group and group.ports[id]
   if group and (not tip or tip.edges[e.direction]) then return end
-  local name = part_name(p.item,p.a,p.b,p.anchor,true)
+  local name = part_name(p.item,p.a,p.b,p.anchor,true,nil,p.heated)
   local replacement = e.surface.create_entity{name=ghost and 'entity-ghost' or name,
     inner_name=ghost and name or nil,position=e.position,direction=e.direction,force=e.force,quality=e.quality}
   if not replacement then return end

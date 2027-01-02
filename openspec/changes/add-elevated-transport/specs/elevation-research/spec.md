@@ -37,3 +37,12 @@ With Space Age the first, second and third elevation technologies SHALL be gated
 - **WHEN** a Space Age force completes the first research at chemical science and the second with space science
 - **THEN** the first two levels are usable without the base game's production and utility elevation gates
 - **AND** the third requires completing its own research with electromagnetic science; space science alone is insufficient
+
+### Requirement: Heated platforms require cryogenic science
+Only Space Age SHALL offer Heated Platforms research. It SHALL require first elevation research and consume cryogenic science packs to unlock the heated support and heated ramp recipes for that force. Both the heated unlock and the usual height permissions SHALL apply to placement. Ordinary recipes and height gates SHALL remain unchanged.
+
+#### Scenario: Discovery is not research
+- **WHEN** a force has unlocked cryogenic science production but has supplied no cryogenic packs to its labs
+- **THEN** neither heated recipe is unlocked and a locked heated assembly is rejected under the same rules as a locked elevation
+- **WHEN** that force completes Heated Platforms research
+- **THEN** both heated recipes are available, but no extra deck, transport tier or other force receives an unlock

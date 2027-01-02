@@ -97,7 +97,23 @@ local function advance(r,step)
   if step==1800 then assert(r.got[1]-r.before==100,r.shape) end
 end
 
+local function check_treads(r)
+  local seen={}
+  for _,o in pairs(rendering.get_all_objects('overelevation')) do
+    if o.surface==r.s and o.type=='animation' then
+      seen[o.animation]=(seen[o.animation] or 0)+1
+    end
+  end
+  local face=prototypes.mod_data['oe-catalogue'].data.sources[belt].face
+  if r.shape=='turn' then
+    assert(seen[face['4:0']]==1 and seen[face['0:4']]==1,'Missing or duplicate bend')
+  elseif r.shape=='side' then
+    assert(not seen[face['0:4']],'Side-load painted as a bend')
+  else assert(seen[face.run4]==20,'Missing or duplicate straight tread') end
+end
+
 local function compare(a,b,step)
+  if step==2500 or step==2501 then check_treads(b) end
   local held={0,0,0}
   for _, e in ipairs(b.parts) do
     for i=1,e.get_max_transport_line_index() do

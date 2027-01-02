@@ -73,6 +73,30 @@ local function check_conflict()
   end
   assert(not s.find_entity('oe-fluid-1-pipe',{3.5,18.5}))
 end
+-- The two inner incline tips keep their inward connections when the
+-- crossing is removed. Ignore the north/south pipe directly below them.
+local function check_bridge_art(connected)
+  local seen={}
+  for _,o in pairs(rendering.get_all_objects('overelevation')) do
+    if o.surface==storage.s and o.type=='sprite' and o.sprite:sub(1,8)=='oe-pipe-' then
+      local pos=o.target.position
+      local x=pos.x-.5
+      if pos.y>=-1 and pos.y<=.5 and x>=0 and x<20 and o.sprite~='oe-pipe-straight_vertical-pipe' then
+        assert(not seen[x],'Duplicate bridge tile '..x)
+        seen[x]=o.sprite
+      end
+    end
+  end
+  for x=0,19 do
+    local expected='oe-pipe-straight_horizontal-pipe'
+    if not connected then
+      if x==5 then expected='oe-pipe-ending_left-pipe'
+      elseif x==14 then expected='oe-pipe-ending_right-pipe'
+      elseif x>5 and x<14 then expected=nil end
+    end
+    assert(seen[x]==expected,'Wrong bridge picture at '..x..': '..tostring(seen[x]))
+  end
+end
 local function tick(r,t,neighbour)
   local function amount(f)
     if not f then return 0 end
@@ -100,6 +124,7 @@ end
 return function(t,warm)
   if t==1 then setup() end
   local a,b=storage.ground,storage.bridge
+  if t==181 then check_bridge_art(true) end
   if t==1000 then pump(a,true);pump(b,true) end
   for _,r in ipairs(storage.neighbours) do tick(r,t,true) end
   if t<=1800 then
@@ -116,6 +141,7 @@ return function(t,warm)
     p.mine_entity(b.edit)
     b.edit=storage.s.find_entity('oe-part-2-2-pipe',{9.5,.5})
     assert((b.edit~=nil)==(t==185) and p.get_item_count('pipe')==(t==185 and 0 or 1))
+    check_bridge_art(t==185)
   end
   if t==999 or t==1800 then assert(b.delivered==b.sent and b.sent>2200) end
   if t==1900 then

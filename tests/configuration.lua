@@ -48,6 +48,24 @@ local function check()
   assert(f.technologies['oe-elevation-1'].researched and f.recipes['oe-ramp'].enabled)
   assert(f.technologies['logistics-2'].researched and f.recipes['fast-transport-belt'].enabled)
   assert(storage.long.get_fluid_segment_capacity(1)==900)
+  local treads,pipes=0,{}
+  for _,o in pairs(rendering.get_all_objects('overelevation')) do
+    if o.surface==storage.s and o.type=='animation' then
+      assert(o.animation==c.sources['transport-belt'].face.run4)
+      treads=treads+1
+    elseif o.surface==storage.s and o.type=='sprite' and o.sprite:sub(1,8)=='oe-pipe-' then
+      local pos=o.target.position
+      if pos.y==.5-17/32 then
+        assert(not pipes[pos.x],'Duplicate water pipe')
+        pipes[pos.x]=o.sprite
+      end
+    end
+  end
+  assert(treads==7,'Missing or duplicate treads after configuration change: '..treads)
+  for i=0,4 do
+    local key=i==0 and 'ending_right' or i==4 and 'ending_left' or 'straight_horizontal'
+    assert(pipes[i+.5]=='oe-pipe-'..key..'-pipe','Missing water pipe '..i)
+  end
   local water=storage.water.get_fluid_segment_fluid(1)
   assert(water.name=='water' and water.temperature==42 and water.amount==321)
   local cap=storage.mixed.get_fluid_segment_capacity(1)

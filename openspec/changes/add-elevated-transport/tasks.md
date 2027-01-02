@@ -43,10 +43,20 @@ Use isolated base and Space Age profiles throughout. Run the same assertions on 
 - [x] 6.2 Verify filtered event handling and bounded local repairs with instrumented fixtures. Compare idle and single-edit work on small and large unrelated networks; show no per-tick sweep of idle spans. Verify pending builds and active flows resume exactly once across cold load.
 - [x] 6.3 Test populated copies with changed span and height limits, integration disabled and a provider removed. Verify unaffected networks and ground progression survive; document supported recovery, backup and rollback limits before users change settings.
 - [x] 6.4 Produce original hardware, icons, previews and movement visuals, keeping editable sources outside the player package. Verify all orientations, visible cargo, stacked tower silhouettes and branch sides in the client without world text.
-- [ ] 6.5 Obtain visual review separately: show idle and moving crossings in both editions at normal zoom with Alt off, including a selected lower member and a flipped splitter ramp. Record approval or leave this check open.
+- [x] 6.5 Obtain visual review separately: show idle and moving crossings in both editions at normal zoom with Alt off, including a selected lower member and a flipped splitter ramp. Record approval or leave this check open.
+  - Visuals approved on 2027-01-02 for the base and Space Age captures of `overelevation_0.1.2.zip` (SHA-256 `af13bbb5439b12ea223ac0e7e82f8f0cd9fa6f10a31a07c6619c90b5dbe71298`).
+
+## Aquilo heated platforms
+
+- [x] A.1 Prove independent heat feeds on stacked footings, heat loss and natural cooling, adjacent route isolation, native pipe heating and populated save migration on 2.1.25. Stop if heat leaks between routes, consumption is duplicated or ordinary planet progression changes.
+- [x] A.2 Add Space Age Heated Platforms research, separate heated support and heated ramp recipes, and per-force access checks. Verify with real labs missing and then supplied with cryogenic packs, locked blueprint rejection, a second force, reload and absence in base.
+- [x] A.3 Carry the hardware choice through planner previews, payment, robot delivery, blueprint transforms, repair and refunds. Check mixed ordinary and heated hardware, stacked members and stale bills. Document costs and heat-pipe placement.
+- [x] A.4 Connect heated spans and ramps to external heat only through their own route. Preserve native freezing and consumption on ordinary and heated transport, including existing saves. Limit script work to active transfers and local topology changes.
+- [x] A.5 Exercise the packaged Aquilo crossing through loss of heat, cooling, cold reload, resupply and removal. Verify both belt lanes, items inside a splitter and linked ramp, circuit settings, fluid totals and independent neighbours. Compare costs and sustained flow with a heated ground control.
+- [x] A.6 Show the heated structures and their cold and hot states in the graphical client at normal zoom with Alt off. Obtain separate visual approval for the new hardware; the 0.1.2 review covers ordinary hardware only.
 
 ## 7. Packaged integration evidence
 
-- [ ] 7.1 Run `python3 tools/build.py`, `python3 tools/smoke.py` and the documented functional suite on the same verified package bytes in both editions. Reproduce the ZIP hash from a clean checkout and confirm no fixtures, saves or editable assets ship.
+- [x] 7.1 Run `python3 tools/build.py`, `python3 tools/smoke.py` and the documented functional suite on the same verified package bytes in both editions. Reproduce the ZIP hash from a clean checkout and confirm no fixtures, saves or editable assets ship.
 - [x] 7.2 Rebuild the README crossing in the packaged client. Measure ground, underground, one-deck and two-deck layouts at equal research and demand. Interrupt, restore and remove one route, cold-load with cargo in transit, and report counts, volume, rates and uninterrupted neighbouring delivery alongside the build instructions.
 - [x] 7.3 Run `openspec validate --all --strict --no-interactive` and `git diff --check`. Include the tested ZIP hash, engine and mod matrix, functional and visual evidence, failures and untested cases in the implementation PR; do not mark deferred checks complete.

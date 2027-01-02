@@ -60,9 +60,11 @@ return function(t)
   elseif t == 1501 then
     storage.after = inspect(t,cold)
     if cold then
+      local pipe = assert(storage.ground.surface.create_entity{name='heat-pipe',position={-.5,.5},force='player',raise_built=true})
+      pipe.temperature = 500
       for y=2,3 do
         for x=0,3 do
-          local heater = assert(storage.ground.surface.create_entity{name='heat-pipe',position={x+.5,y+.5},force='player'})
+          local heater = assert(storage.ground.surface.create_entity{name='heat-pipe',position={x+.5,y+.5},force='player',raise_built=true})
           heater.temperature = 500
         end
       end

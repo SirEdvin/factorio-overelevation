@@ -15,7 +15,8 @@ local function inspect(c, source, item)
     local p = assert(prototypes.entity[name], name)
     assert(c.entities[name] == source and name:sub(1,3) == 'oe-')
     assert(p.get_max_health() == ground.get_max_health() and not p.next_upgrade)
-    for _, key in ipairs{'heating_energy', 'resistances', 'surface_conditions'} do
+    assert(p.heating_energy * (name == entry.mouth and 2 or 1) == ground.heating_energy, name)
+    for _, key in ipairs{'resistances', 'surface_conditions'} do
       assert(equal(p[key], ground[key]), name .. ' ' .. key)
     end
     if entry.kind == 'pipe' then

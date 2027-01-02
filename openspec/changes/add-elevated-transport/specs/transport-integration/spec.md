@@ -25,6 +25,19 @@ The elevated form SHALL preserve applicable source speed, animation rate, fluid 
 - **THEN** their relevant performance, physical characteristics and fluid restrictions follow their sources
 - **AND** placing an elevated variant on a surface forbidden to its source fails without changing the source or its recipe
 
+### Requirement: Heat follows only connected heated routes
+On Aquilo a connected heat pipe SHALL supply heat through completed heated spans and heated ramps to their belts, splitters and pipes. The hardware SHALL conduct heat, not generate it. Ordinary structures, incomplete links, adjacent independent routes and shared footings SHALL NOT forward heat. Only a connected heated ramp SHALL carry heat between levels.
+
+#### Scenario: Two routes share a tower
+- **WHEN** a heat pipe feeds a heated route that climbs from level 1 to 2 while a separate unheated route crosses it on a shared tower
+- **THEN** sufficient heat reaches the connected incline and upper span, while the independent route stays cold until supplied separately
+- **AND** heat transfer does not depend on cargo direction or create new item or fluid connections
+
+#### Scenario: Lose heat with cargo in flight
+- **WHEN** the last supply is disconnected and the route cools, including across a save and reload
+- **THEN** heat-dependent transport freezes with its contents intact, including items already on a splitter or transition
+- **AND** reconnecting sufficient heat restores movement without rebuilding, duplicating cargo, changing splitter settings or mixing fluids
+
 ### Requirement: Author and player exclusions
 A source marked `oe_ignore = true` before discovery or named in the comma-separated startup setting `oe-excluded-prototypes` SHALL be excluded. The startup switch `oe-auto-integrate-mods` SHALL default to enabled. Disabling it SHALL omit third-party sources without excluding base or installed Space Age sources. Explicit exclusions SHALL take precedence over automatic inclusion.
 

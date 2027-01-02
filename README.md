@@ -4,9 +4,9 @@ A Factorio 2.1 mod about building **up**. The goal is to carry belts and pipes m
 
 Imagine a belt feeding assemblers at ground level, a water pipe crossing above it, and a second belt carrying circuits over both. Each route should keep working when you change one of the others.
 
-**Status:** Development build. The belt bridge, splitter bus, pipe routing and player blueprint examples below were tested in base and Space Age. Visual review is pending. Use a disposable save. Transportation Galore is not required.
+**Status:** Development build 0.1.3 for Factorio 2.1.25. Base and Space Age work without Transportation Galore. Make a backup before updating, especially if you built on Aquilo in an earlier version.
 
-**Known issue on Aquilo:** Do not rely on elevated belts or splitters freezing when heat runs out. The visible route and its private transport surface do not share the planet's heating requirement. In an unheated test, the ground belt froze but items already on an elevated splitter ramp kept moving. This is a defect, not a supported way to avoid heating.
+**On Aquilo:** Unheated elevated routes now freeze, including items inside a splitter and on a ramp. [Heated platforms](#heated-platforms-on-aquilo) carry heat along the line without a second ground route.
 
 ## Before changing startup settings or mods
 
@@ -27,6 +27,21 @@ Imagine a belt feeding assemblers at ground level, a water pipe crossing above i
 Base needs neither military science nor a rocket launch. Level 1 unlocks a universal support (two steel plates and two iron gears) and ramp (four of each). Higher levels use the same parts. Height never grants a transport recipe or supplies the transport itself. `oe-span-limit` sets maximum spacing between anchor centres (1–64 tiles, default 10). Before lowering limits or removing a provider, back up the save and drain and dismantle affected routes.
 
 A piece needs the highest level it touches. If only level 1 is unlocked, a blueprint can still place a level 1 pipe and an ordinary belt, but skips **all** parts of a 1→2 splitter ramp. Nothing is paid, requested or reserved for that ramp. Research the level shown in the message, then paste again. Unlocking alone does not queue construction. Mods pasting by script must supply `by_player` or `raise_built=true` so the game sends build events.
+
+### Heated platforms on Aquilo
+
+Research **Heated platforms** after Elevated transport 1 and Cryogenic science pack. It costs **200** sets of automation, logistic, chemical, space and cryogenic science (30 seconds each). This unlocks two recipes, not a new height. Each recipe takes two seconds:
+
+| Craft | Ordinary part | Heat pipes | Lithium plates |
+| --- | --- | ---: | ---: |
+| Heated support | 1 support | 1 | 1 |
+| Heated ramp | 1 ramp | 3 | 1 |
+
+Hold a belt, splitter or pipe, press **Ctrl+J**, and switch **Standard → Heated**. The preview substitutes the heated parts; you still supply the original transport items. For example, a straight run five tiles long between two new anchors takes two heated supports and five belts. Robots need the exact parts shown. Without the research a pasted heated assembly is skipped, including its transport pieces. Research it and paste again.
+
+Connect a hot **heat pipe** to the tile immediately **west of a level 1 support**, **east of level 2**, or **north of level 3**. A ramp can also take heat beside its centre tile, on either side perpendicular to travel. These directions are fixed on the map, even after rotating a blueprint. For a stacked crossing, feed the lower pipe from the west and the upper belt from the east. A copper jacket glows orange as its buffer heats. A long or busy line can need another feed.
+
+A complete span conducts in both directions between heated endpoints. Only a heated ramp takes heat between decks. An ordinary endpoint, missing part or independent crossing breaks the heating path. Standard supports accept local heat on their own side but do not distribute it: heat each ordinary transport tile locally. Heat comes from real heat pipes, not from the transport material or a shared footing. After losing supply, the line cools and freezes with cargo in place. Reheat to resume, and thaw a frozen pipe before inserting a junction.
 
 ### Copying routes
 
@@ -104,6 +119,10 @@ Different compatible pipes meet halfway. Seven intervening tiles take four pipes
 
 Overelevation snapshots visible, player-placeable `transport-belt`, `pipe` and `splitter` entities during its `data-final-fixes.lua`. Add the source and its placing item by the end of `data-updates.lua` to guarantee discovery. A later final-fixes addition may be too late. Matching uses the item's `place_result`, not its name, a recipe or a splitter sound reference.
 
+Completed routes and planner previews use the installed belt, splitter or pipe graphics. The towers and frames are original models. Ramps tilt or foreshorten the source's straight sections to follow the incline. The ZIP references the installed textures without copying them. Unsupported sheets or incomplete pipe picture sets fall back to generic hardware.
+
+Pipe ends, bends, tees and crosses follow completed connections at that height. The preview shows the planned joins, but a missing tile leaves the built arm capped. Elevated pipes use solid straight sections rather than fluid windows. Belt treads animate independently of the load. Item icons follow the actual lane positions every tick near players, including when a lane backs up.
+
 - `oe-auto-integrate-mods` defaults to on. Off keeps only the standard source names, including turbo with Space Age. Editing a standard source does not create a new tier.
 - `oe-excluded-prototypes` takes exact **entity** names separated by commas. Spaces around names, duplicates and unknown names are harmless. Exclusions also apply to built-in transport.
 - Authors can opt out before discovery, for example `data.raw.pipe["my-pipe"].oe_ignore = true`. Neither integration setting overrides that veto.
@@ -139,7 +158,11 @@ For `--fixture controls` use the same graphical setup as `occupancy`. Hold the s
 
 `python3 tools/smoke.py --fixture heating` compares four ground belts against a detached lane and a circuit-gated copy. In Space Age the lab is associated with Aquilo. The gated lane must hold its item through reload and move it after adjacent heat pipes warm the real-world components. This experiment covers ordinary belt tiles, not splitter or ramp heating.
 
-`python3 tools/smoke.py --fixture freezing` tests the actual splitter and its inclined branch. It seeds a plate on the splitter and another at the transition after an unheated ground control freezes, checks their positions before and after reload, then supplies heat. The Space Age case currently fails: both plates reach the far end before heating. The passing `heating` experiment does not cover this defect.
+`python3 tools/smoke.py --fixture freezing` checks the ordinary splitter and its linked ramp. Both plates must stay in place without heat, survive reload and reach the receiver when local heat is supplied.
+
+`--fixture platforms` withholds cryogenic packs from powered labs before completing the research. `--fixture heated-build` rotates a locked blueprint, retries after research, reloads during robot delivery, checks exact refunds and exercises hand repair and a flipped paste. `--fixture aquilo --mode space-age` checks a splitter climb beside an independent belt and over a separately heated water line. It disconnects heat, lets the route and another wet pipe cool naturally, reloads, restores heat and compares both lanes with ground. The energy comparison includes the feeder and all receiving buffers over 40 seconds; allow ten ticks for native heat update batches. Run `--fixture aquilo-view --mode space-age --engine /path/to/space-age` in a full client for normal-zoom Alt-off captures in `script-output`.
+
+`--fixture cold-upgrade --previous /path/to/overelevation_0.1.2.zip` creates a populated Space Age checkpoint with the previous build. It checks a loaded belt lane, linked water boxes and deck cleanup after upgrading the isolated copy. The test never opens a player save. Regenerate copper jackets, glows and icons with `python3 art/heated.py` after packing the ordinary hardware.
 
 `python3 tools/smoke.py --fixture catalogue` loads a provider with differently named items, checks source properties and ground recipes, and repeats with integration disabled, exclusions, both together and explicit re-enabling. Each preset uses an isolated profile and the same player ZIP.
 
@@ -170,6 +193,8 @@ For `--fixture controls` use the same graphical setup as `occupancy`. Hold the s
 `--fixture configuration` reloads independent copies of one populated checkpoint unchanged, with four-tile spacing, with only level 1, with integration disabled and without the test provider. It checks ground logistics research, in-flight belt deliveries, stored water and rebuilding a drained mixed span after source removal. It does not certify removing a loaded provider.
 
 `--fixture crossing` runs the measured layout above, including the opposite construction order, checkpoint and demolition. `--fixture showcase` uses a full client with the same layout and captures Alt-off stills and a four-second sequence in `script-output`. After the crossing is removed, point at the lower right edge of the stacked tower six tiles west of screen centre. Close after `OE_LOWER`. The companion supplies and drains the routes directly; it does not simulate inserter limits or player clicks to build the crossing.
+
+Compare `tiers-` and `ground-` at the same tick for two opposite bends at each installed vanilla speed. `items-608` through `items-656` compare sparse circuits on a ground belt and a two-level crossing on consecutive ticks. `pipes.png` shows the same junctions at ground and level 1 above a continuous climb to level 2 and back. `--fixture waterworks` also checks the preview, unpaid hub, completed cross and the remaining picture as each arm is removed.
 
 ## Development
 

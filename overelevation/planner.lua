@@ -52,8 +52,13 @@ local function preview(player, t)
       frame.add{type='drop-down',name='oe-material',items=labels,selected_index=selected,tags={choices=choices}}
     end
   end
+  if player.force.technologies['oe-heated-platforms'] then
+    frame.add{type='switch', name='oe-hardware', switch_state=t.heated and 'right' or 'left',
+      left_label_caption={'oe.ordinary'}, right_label_caption={'oe.heated'}}
+    if t.heated then frame.add{type='label', caption={'oe.feed'}} end
+  end
   local bill = {}
-  if parts and not reason then views.preview(player,t,parts,c) end
+  if parts and not reason then views.preview(player,t,parts,c,cells) end
   for _, p in ipairs(parts or {}) do
     local by_quality = bill[p.item] or {}
     by_quality[p.quality] = (by_quality[p.quality] or 0) + 1
@@ -172,6 +177,7 @@ local function change(event)
   local frame = player.gui.left[panel]
   if not frame or not el or not el.valid or el.parent ~= frame then return end
   if el.name == 'oe-mode' then t.merge = el.switch_state == 'right'
+  elseif el.name == 'oe-hardware' then t.heated = el.switch_state == 'right'
   elseif el.name == 'oe-material' then t.branch = el.tags.choices[el.selected_index-1]
   else return end
   preview(player,t)
